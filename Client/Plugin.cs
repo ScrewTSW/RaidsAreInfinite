@@ -1,65 +1,59 @@
-using System.Linq;
-using BepInEx;
-using BepInEx.Configuration;
-using BepInEx.Logging;
+using System;
+using EFT;
+using EFT.UI.BattleTimer;
 using HarmonyLib;
 
 namespace RaidsAreInfinite.Client;
 
-[BepInPlugin("eu.thescrewcollab.raidsareinfinite.client", "RaidsAreInfinite.Client", "1.1.0")]
-public class Plugin : BaseUnityPlugin
+[HarmonyPatch(typeof(TimerPanel), nameof(TimerPanel.SetTimerText))]
+public static class RaidTimerPatch
 {
-    public static ManualLogSource Log;
-    public static ConfigEntry<bool> EnableLogging;
-    public static ConfigEntry<float> LogIntervalSeconds;
-    public static ConfigEntry<bool> ShowClockInRaid;
+    private static float _lastTrace;
+    private static bool _loggedOtherPanel;
 
-    /// <summary>Verbose trace, silent unless the user opts in via config.</summary>
-    public static void Trace(string message)
+    [HarmonyPrefix]
+    public static void Prefix(TimerPanel __instance, ref Il2CppSystem.TimeSpan timeSpan)
     {
-        if (EnableLogging != null && EnableLogging.Value)
-            Log.LogInfo(message);
-    }
+        if (!Plugin.ShowClockInRaid.Value) return;
 
-    public void Awake()
-    {
-        Log = Logger;
+        if (__instance.TryCast<MainTimerPanel>() == null)
+        {
+            if (!_loggedOtherPanel)
+            {
+                _loggedOtherPanel = true;
+                Plugin.Trace($"timer: leaving {__instance.GetType().Name} alone (not the raid timer)");
+            }
+            return;
+        }
 
-        // Infinite raids are not configurable -- that is the whole point of the mod.
-
-        ShowClockInRaid = Config.Bind("Raid", "ShowClockInRaid", true,
-            "Show the current system time on the in-raid timer instead of a countdown. The " +
-            "timer panel normally stays hidden until the last 10 minutes of a raid, so this " +
-            "also forces it visible.");
-
-        EnableLogging = Config.Bind("Logging", "EnableLogging", false,
-            "Write detailed trace output to the BepInEx log. Off by default; turn on only when diagnosing.");
-        LogIntervalSeconds = Config.Bind("Logging", "LogIntervalSeconds", 5f,
-            new ConfigDescription(
-                "Minimum seconds between repeats of per-frame trace lines. The map screen updates every " +
-                "frame, so unthrottled logging would flood the log.",
-                new AcceptableValueRange<float>(0.5f, 60f)));
-
-        // PatchAll throws if any single patch fails to resolve its target, which aborts
-        // Awake and silently leaves the whole plugin inert -- BepInEx logs nothing about
-        // it. Wrapping it means a broken patch is reported instead of disappearing.
         try
         {
-            var harmony = new Harmony("eu.thescrewcollab.raidsareinfinite.client");
-            harmony.PatchAll();
+            Il2CppSystem.TimeSpan countdown = timeSpan;
 
-            // Always list the patched methods, not just under EnableLogging: a patch that
-            // fails to attach is the single most expensive failure mode this plugin has had,
-            // and it is invisible without this.
-            var patched = harmony.GetPatchedMethods().ToList();
-            Logger.LogInfo($"RaidsAreInfinite.Client loaded. logging={EnableLogging.Value} " +
-                           $"patches={patched.Count}");
-            foreach (var m in patched)
-                Logger.LogInfo($"  patched: {m.DeclaringType?.FullName}.{m.Name}");
+            var world = Comfort.Common.Singleton<GameWorld>.Instance;
+            var raidClock = world?.GameDateTime;
+            if (raidClock != null)
+            {
+                timeSpan = raidClock.Calculate().TimeOfDay;
+            }
+            else
+            {
+                var nowTod = DateTime.Now.TimeOfDay;
+                timeSpan = new Il2CppSystem.TimeSpan(nowTod.Ticks);
+            }
+
+            if (Plugin.EnableLogging.Value &&
+                UnityEngine.Time.unscaledTime - _lastTrace >= Plugin.LogIntervalSeconds.Value)
+            {
+                _lastTrace = UnityEngine.Time.unscaledTime;
+                Plugin.Trace($"timer: [{FikaRole.Describe()}] wrote {timeSpan.Hours:D2}:{timeSpan.Minutes:D2}:{timeSpan.Seconds:D2} " +
+                             $"(raidClock={(raidClock != null ? "yes" : "NO-fallback-to-system")}, " +
+                             $"system={DateTime.Now:HH:mm:ss}, vanilla countdown={countdown.ToString()})");
+            }
         }
-        catch (System.Exception e)
+        catch (Exception e)
         {
-            Logger.LogError($"RaidsAreInfinite.Client FAILED to patch: {e}");
+            Plugin.Log.LogError($"RaidTimerPatch: {e}");
         }
     }
 }
