@@ -13,7 +13,7 @@ public record ModMetadata : IModMetadata
     public string Author { get; init; } = "ScrewTSW";
     public List<string>? Contributors { get; init; }
     public SemanticVersioning.Version Version { get; init; } = new("1.1.0");
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; } = false;
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -37,7 +37,7 @@ public class RaidsAreInfinite(
             if (location?.Base == null) continue;
 
             var current = location.Base.EscapeTimeLimit;
-            if (current is null or 0 or 99999) continue;
+            if (current is 0 or 99999) continue;
 
             location.Base.EscapeTimeLimit = TimeLimit;
             location.Base.EscapeTimeLimitCoop = TimeLimit;
