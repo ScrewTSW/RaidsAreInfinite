@@ -4,7 +4,6 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<OutputType>Library</OutputType>
-		<SptPath>D:\Escape from Tarkov (SPT 5.0)\SPT_Runtime</SptPath>
 		<OutputPath>$(SptPath)\user\mods\RaidsAreInfinite\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<GenerateDependencyFile>false</GenerateDependencyFile>
