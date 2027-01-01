@@ -6,7 +6,6 @@
 		<AssemblyName>RaidsAreInfinite.Client</AssemblyName>
 		<RootNamespace>RaidsAreInfinite.Client</RootNamespace>
 		<Nullable>disable</Nullable>
-		<SPTDir>D:\Escape from Tarkov (SPT 5.0)</SPTDir>
 		<InteropDir>$(SPTDir)\BepInEx\interop</InteropDir>
 		<BepInExDir>$(SPTDir)\BepInEx</BepInExDir>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
